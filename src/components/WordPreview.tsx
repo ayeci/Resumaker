@@ -73,8 +73,9 @@ export function WordPreview({ file, resume, options, onSizeChange, setIsLoading 
 
                 // 2. docx-preview を使用してレンダリング
                 if (containerRef.current) {
-                    containerRef.current.innerHTML = ''; // 以前のコンテンツをクリア
-                    await renderAsync(blob, containerRef.current, undefined, {
+                    // 生成されたリンクを確認するまではプレビューを公開しない。
+                    const preview = document.createElement('div');
+                    await renderAsync(blob, preview, undefined, {
                         className: "docx-preview-content",
                         inWrapper: false,
                         ignoreWidth: false,
@@ -87,7 +88,18 @@ export function WordPreview({ file, resume, options, onSizeChange, setIsLoading 
                         useBase64URL: false,
                         renderChanges: false,
                         debug: false,
+                        // Wordに埋め込まれたHTMLをアプリ内で実行しない。
+                        renderAltChunks: false,
                     });
+                    if (isCancelled || !containerRef.current) return;
+
+                    for (const link of preview.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+                        const href = link.getAttribute('href')?.trim() ?? '';
+                        if (!/^(?:#|https?:\/\/|mailto:|tel:)/i.test(href)) {
+                            link.removeAttribute('href');
+                        }
+                    }
+                    containerRef.current.replaceChildren(...preview.childNodes);
                 }
             } catch (e) {
                 if (isCancelled) return;
